@@ -1,0 +1,4 @@
+services:
+  miningbots-manager:
+    environment:
+      SERVICE_FQDN_MININGBOTS_COMPETITION_MANAGER: 'miningbots-sd.fried.tinkertofu.com'

@@ -118,6 +118,8 @@ app = Flask(__name__)
 app.secret_key = os.environ['SECRET_KEY']  # Load secret key from env
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=5)
 
+this_domain=os.environ['SERVICE_FQDN_MININGBOTS_COMPETITION_MANAGER']
+
 login_manager = LoginManager()
 login_manager.init_app(app)
 
@@ -175,8 +177,13 @@ def load_user(user_id):
 @app.route("/login",methods=['GET'])
 @login_view('/login')
 def login():
+    from urllib.parse import urlparse
     if current_user.is_authenticated:
-        return redirect(request.args.get('next') or '/')
+        next=request.args.get('next')
+        if next and urlparse(next).netloc in ('',this_domain): # no netloc means this site, so only allow explicit this page or implicit
+            return redirect(next)
+        else:
+            return redirect('/')
     return render_template("login.html")
 
 @app.route("/login", methods=['POST'])
