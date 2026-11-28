@@ -19,6 +19,8 @@ submission_matcher = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.zip$")
 
 import zipfile
 
+from urllib.parse import urlparse
+
 engine=create_engine(os.environ['POSTGRES_CONNECT_URI'])
 
 Base = declarative_base()
@@ -190,7 +192,8 @@ def login_post():
             conn.begin()
             conn.execute(text("INSERT INTO sessions (id,user_name,expiry) VALUES (:id,:username,NOW()+:interval)"),{"id":session_id,"username":username,"interval":app.config['PERMANENT_SESSION_LIFETIME']})
             conn.commit()
-        return redirect(request.args.get('next') or '/')
+        next=request.args.get('next')
+        return redirect(next if next and urlparse(next).netloc in ('',this_domain) else '/')
     else:
         return render_template("login.html",error="Login incorrect")
 
