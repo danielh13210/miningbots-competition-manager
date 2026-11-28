@@ -159,18 +159,10 @@ def load_user(user_id):
     user_id='-'.join(components[:-1])
     session_id=int(components[-1])
     redis_client=get_redis_client()
-    if redis_client.get(f'banned-competition-manager-session-{session_id}')=='':
-        return None
-    user_exists=redis_client.get(f'userstate.competition-manager.{user_id}')
-    if user_exists is None:
-        #check postgres
-        with engine.connect() as conn:
-            user_exists=bool(conn.execute(text("SELECT id FROM users WHERE id=:userid"),{"userid":user_id}).scalar())
-            cookie=request.cookies.get('session')
-            redis_client.set(f'userstate.competition-manager.{user_id}',str(user_exists),exat=get_cookie_expiry_timestamp(cookie))
-    user_exists=user_exists=="True"
-    if not user_exists:
-      return None
+    if redis_client.get(f'cm-session-{session_id}') is None:
+       with engine.connect() as conn:
+           if conn.execute(text("SELECT id FROM sessions WHERE id=:id"),{"id":session_id}).scalar() is None:
+              return None
     # this session is permitted
     return User(user_id,session_id)
 
@@ -192,7 +184,12 @@ def login_post():
     password = request.form.get('password')
     if check_user(username,password):
         import secrets
-        login_user(User(id=username,session_id=secrets.randbits(128)))
+        session_id=secrets.randbits(63)
+        login_user(User(id=username,session_id=session_id))
+        with engine.connect() as conn:
+            conn.begin()
+            conn.execute(text("INSERT INTO sessions (id,user_name,expiry) VALUES (:id,:username,NOW()+:interval)"),{"id":session_id,"username":username,"interval":app.config['PERMANENT_SESSION_LIFETIME']})
+            conn.commit()
         return redirect(request.args.get('next') or '/')
     else:
         return render_template("login.html",error="Login incorrect")
@@ -230,8 +227,11 @@ def testserver():
 @app.route("/logout")
 @login_required
 def logout():
-    cookie=request.cookies.get('session')
-    get_redis_client().set(f'banned-competition-manager-session-{current_user.session_id}','',exat=get_cookie_expiry_timestamp(cookie))
+    get_redis_client().delete(f'cm-session-{current_user.session_id}')
+    with engine.connect() as conn:
+        conn.begin()
+        conn.execute(text("DELETE FROM sessions WHERE id=:id"),{"id":current_user.session_id})
+        conn.commit()
     logout_user()
     return redirect("/login")
 
