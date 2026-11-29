@@ -46,7 +46,7 @@ h1.title {
   display: block !important;
 }
 
-span.btn-wrapper.disabled, button.btn[disabled] {
+span.btn-wrapper.disabled, button.btn.disabled {
   cursor: not-allowed !important;
   opacity: 1;
 }

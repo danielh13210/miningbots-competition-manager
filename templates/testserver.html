@@ -40,10 +40,13 @@
     {% endif %}
     >
       <button
-        class="btn btn-primary"
-        onclick="window.open('{{frontend_url}}/?url={{server_url}}&observer_key={{observer_key}}&instance_name={{ownerID}}\'s Test Server','_blank');"
         {% if not isrunning %}
-          disabled
+          aria-disabled="true"
+          aria-description="Start the server to open the frontend"
+          class="btn btn-primary disabled" style="pointer-events: auto"
+        {% else %}
+          onclick="window.open('{{frontend_url}}/?url={{server_url}}&observer_key={{observer_key}}&instance_name={{ownerID}}\'s Test Server','_blank');"
+          class="btn btn-primary"
         {% endif %}
       >Open Frontend</button>
     </span>
