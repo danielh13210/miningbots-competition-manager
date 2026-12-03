@@ -49,6 +49,9 @@ class PlayerEntry(Base):
 
 Base.metadata.create_all(engine)
 
+ph=argon2.PasswordHasher()
+DUMMY_HASH=ph.hash("")
+
 import redis
 _redis_pool = None
 
@@ -101,9 +104,9 @@ def check_user(id,password):
             {"id": id}
         )
         password_hash=result.scalar()
-        if not password_hash: return False
         try:
-            return argon2.PasswordHasher().verify(password_hash,password)
+            ph.verify(password_hash or DUMMY_HASH,password)
+            return password_hash is not None
         except argon2.exceptions.VerifyMismatchError:
             return False
 
