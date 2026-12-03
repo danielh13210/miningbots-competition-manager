@@ -8,7 +8,7 @@ from flask import Flask, render_template, redirect, url_for, request, abort, sen
 from flask.sessions import SecureCookieSessionInterface
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base
@@ -166,8 +166,15 @@ def load_user(user_id):
     redis_client=get_redis_client()
     if redis_client.get(f'cm-session-{session_id}') is None:
        with engine.connect() as conn:
-           if conn.execute(text("SELECT id FROM sessions WHERE id=:id"),{"id":session_id}).scalar() is None:
-              return None
+           expiry=conn.execute(text("SELECT expiry FROM sessions WHERE id=:id"),{"id":session_id}).scalar()
+           if expiry is None:
+               session.pop("_user_id", None)
+               session.pop("_fresh", None)
+               session.pop("session_token", None)
+               return None
+           else:
+               redis_client.set(f'cm-session-{session_id}','',pxat=expiry)
+               if datetime.now(timezone.utc)>=expiry: return None
     # this session is permitted
     return User(user_id,session_id)
 
